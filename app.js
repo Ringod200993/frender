@@ -69,7 +69,7 @@ function showInstallHint() {
     dialog.addEventListener('close',showInstallHint,{once:true});
     return;
   }
-  form('flenderをホーム画面に追加',
+  form('frenderをホーム画面に追加',
     empty('ホーム画面に追加すると、コメントや予定の通知を受け取る準備ができます。追加後、端末で通知の許可をオンにしてください。')+
     '<div class="actions">'+button('ホーム画面に追加','install','','primary')+
     button('今はしない','close')+'</div>');
@@ -127,7 +127,7 @@ function render() {
   document.querySelector('#nav').hidden = !user;
   account.innerHTML = demo ? '<small>デモ</small>' : user ? button('ログアウト','logout') : '';
   if (!user) {
-    view.innerHTML = `<section class="hero"><div><h1>flender</h1><p>予定も、思い出も、友達と。</p>${button('Googleでログイン','login','','primary')}</div></section>`;
+    view.innerHTML = `<section class="hero"><div><h1>frender</h1><p>予定も、思い出も、友達と。</p>${button('Googleでログイン','login','','primary')}</div></section>`;
     return;
   }
   const page = location.hash.slice(1);
@@ -717,21 +717,3 @@ session(async next=>{
   } catch(error) {fail(error);}
   if (user===current) showInstallHint();
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

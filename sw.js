@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'flender-shell:' + scope.pathname + ':';
-const CACHE = cachePrefix + 'v2';
+const CACHE = cachePrefix + 'v3';
 const shell = new Set(['./', 'index.html', 'style.css', 'app.js', 'data.js', 'config.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].map(path=>new URL(path,scope).href));
 const calendar = new URL('./#calendar',scope).href;
@@ -27,8 +27,8 @@ self.addEventListener('push',event=>{
   try { payload=event.data?.json(); } catch { return; }
   const id=payload?.data?.reminder;
   if (!/^[\w-]{1,128}$/.test(id || '')) return;
-  event.waitUntil(self.registration.showNotification('flender',{
-    body:payload.data.kind==='activity'?'共有予定にコメント・リアクションが付きました。':payload.data.kind==='soon'?'予定まであと30分です。':payload.data.kind==='start'?'予定の開始時刻になりました。':'flenderのテスト通知です。',
+  event.waitUntil(self.registration.showNotification('frender',{
+    body:payload.data.kind==='activity'?'共有予定にコメント・リアクションが付きました。':payload.data.kind==='soon'?'予定まであと30分です。':payload.data.kind==='start'?'予定の開始時刻になりました。':'frenderのテスト通知です。',
     tag:'reminder-'+id, icon:new URL('icon-192.png',scope).href
   }));
 });
@@ -41,11 +41,3 @@ self.addEventListener('notificationclick',event=>{
     else await self.clients.openWindow(calendar);
   })());
 });
-
-
-
-
-
-
-
-
