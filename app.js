@@ -1,11 +1,54 @@
-import {demo,session,login,logout,watch,get,put,patch,writeTogether,pushToken,remove,list,clearCollection,verifyAccount,deleteAccount,joinByInvite,revokeGroupInvite} from './data.js';
-import {points,vapidKey,apiOrigin} from './config.js';
+import {demo,session,login,logout,watch,get,put,patch,writeTogether,pushToken,remove,list,clearCollection,verifyAccount,deleteAccount,joinByInvite,revokeGroupInvite,watchDocument,transact} from './data.js';
+import {vapidKey,apiOrigin} from './config.js';
+import {defaults,ranks,categories,rank,reward,jstDate,themes,avatars,birthdayValue} from './player.js';
 
 const view = document.querySelector('#view');
 const dialog = document.querySelector('#dialog');
 const account = document.querySelector('#account');
 const notice = document.querySelector('#notice');
-const categories = {homework:'課題',todo:'やること',test:'テスト',play:'遊び'};
+let player={...defaults}, claimed=new Set(), albumMonth, albumPage=0, albumShuffle, background='';
+const playerPath=()=>own()+'/settings/player';
+const updatePlayer=change=>transact([playerPath()],([saved])=>({
+  writes:[[0,change({...defaults,...saved})]]
+}));
+const claimName=key=>key.replaceAll('/','__');
+const validImage=image=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image||'')?image:'';
+
+async function credit(key,source) {
+  const scope=uid();
+  const amount=await transact([playerPath(),own()+'/pointClaims/'+claimName(key),...(source?[source]:[])],([saved,claim,entry])=>{
+    const current={...defaults,...saved};
+    const date=jstDate();
+    if (!source && (current.birthday!==date.slice(5) || key!=='birthday/'+date.slice(0,4))) return {writes:[],result:0};
+    const task=key.startsWith('task/');
+    if (source && (!entry || (!task && (entry.date>date || (entry.startAt && entry.startAt>Date.now()) || entry.confirmed===false)))) {
+      throw new Error('予定の開始後に実施を記録できます。');
+    }
+    const writes=task?[[2,{done:!entry.done}]]:[];
+    if (claim || (task && entry.done)) return {writes,result:0};
+    const value=source?reward(entry.category,current.earned):100;
+    writes.push([0,{...current,earned:current.earned+value}],[1,{amount:value}]);
+    return {writes,result:value};
+  });
+  if (user?.uid===scope && amount) info('+'+amount+'pt 獲得しました');
+}
+let checkingBirthday=false;
+function checkBirthday() {
+  const date=jstDate();
+  const key='birthday/'+date.slice(0,4);
+  if (checkingBirthday || !user || player.birthday!==date.slice(5) || claimed.has(claimName(key))) return;
+  checkingBirthday=true;
+  credit(key).catch(fail).finally(()=>{checkingBirthday=false;});
+}
+window.addEventListener('focus',checkBirthday);
+setInterval(checkBirthday,60000);
+
+function eventCredit(entry,groupId) {
+  const key='event/'+(groupId||'personal')+'/'+entry.id;
+  if (claimed.has(claimName(key))) return '<small class="reward-done">✓ 実施済み</small>';
+  if (entry.date>jstDate() || (entry.startAt && entry.startAt>Date.now())) return '';
+  return button('実施した · +'+reward(entry.category,player.earned)+'pt','eventCredit',key);
+}
 const cities = {nagoya:'名古屋',toyota:'豊田',tokyo:'東京',osaka:'大阪',sapporo:'札幌',sendai:'仙台',fukuoka:'福岡',naha:'那覇'};
 const dateKey = (y,m,d) => [y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-');
 const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
@@ -49,7 +92,7 @@ const memberName = id => id===uid() ? displayName()+'（自分）' :
 const sorted = rows => [...rows].sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
 
 function rows(entries) {
-  return sorted(entries).map(e=>`<div class="item"><span class="badge">${esc(e.group || categories[e.category] || '個人')}</span><strong>${esc(e.title)}</strong><br><small>${esc(e.date)} ${esc(e.time)}</small>  ${e.groupId?button('コメント','discussion',e.groupId+'/events/'+e.id):''} ${manageable(groups.find(g=>g.id===e.groupId),e) ? button('予定を削除','deleteEvent',(e.groupId||'personal')+'/'+e.id,'danger') : ''}</div>`).join('') || empty('予定はまだありません。');
+  return sorted(entries).map(e=>`<div class="item"><span class="badge">${esc(e.group || categories[e.category] || '個人')}</span><strong>${esc(e.title)}</strong><br><small>${esc(e.date)} ${esc(e.time)}</small>  ${eventCredit(e,e.groupId)} ${e.groupId?button('コメント','discussion',e.groupId+'/events/'+e.id):''} ${manageable(groups.find(g=>g.id===e.groupId),e) ? button('予定を削除','deleteEvent',(e.groupId||'personal')+'/'+e.id,'danger') : ''}</div>`).join('') || empty('予定はまだありません。');
 }
 function installedMode() {
   return navigator.standalone===true || matchMedia('(display-mode: standalone)').matches;
@@ -82,11 +125,18 @@ function showInstallHint() {
 }
 
 function home() {
-  const earned = tasks.reduce((sum,t)=>sum + (t.done ? points[t.category] ?? 0 : 0),0);
-  return `<section class="hero"><div><small>${today.replaceAll('-',' / ')}</small><h1>${esc(displayName())}</h1><div class="actions">${button('プロフィール','profile')}${button('友達追加・マイID','friends')}${!installedMode() ? button('アプリを追加','install') : ''}</div></div><div class="points">${earned}pt</div></section>
+  const level=rank(player.earned);
+  const balance=player.earned-player.spent;
+  return `${player.mission?'':`<section class="mission"><strong>初回ミッション</strong><small>仮予定を作成して、写真の壁紙を解放しよう</small></section>`}
+    <div class="row home-title"><h1>ホーム ✦</h1><div class="actions">${button('壁紙','wallpapers')}${button('仮予定作成','proposal','','primary')}</div></div>
+    <section class="hero profile-card"><div class="profile-top"><div><span class="rank rank-${level}">${ranks[level]}</span><h2>${esc(displayName())}</h2><div class="points">${balance}pt</div></div>
+      <div class="profile-buttons">${button(esc(player.avatar),'profile','','avatar')}${button('友達追加','friends')}</div></div>
+      <div class="progress-line"><small>${level===4?'最高ランク · 累計 '+player.earned+' pt':'次のランクまであと '+(100-player.earned%100)+' pt'}</small><progress max="100" value="${level===4?100:player.earned%100}"></progress></div>
+    </section>
     <section class="panel"><div class="row"><h2>📝 課題・やること</h2>${button('＋ 追加','task')}</div>
-    ${tasks.length ? sorted(tasks).map(t=>`<div class="row item"><div><span class="badge ${t.done?'done':''}">${esc(categories[t.category])}</span><strong>${esc(t.title)}</strong><br><small>${esc(t.date)} · ${points[t.category] == null ? '配点未定' : '+' + points[t.category] + ' pt'}</small></div>${button(t.done?'完了を戻す':'完了','toggle',t.id)}</div>`).join('') : empty('まだ課題・やることがありません。')}</section>
-    <section class="panel"><div class="row"><h2>今日の予定</h2>${button('仮予定作成','proposal','','primary')}</div>${rows(events().filter(e=>e.date === today))}</section>`;
+    ${tasks.length ? sorted(tasks).map(t=>`<div class="row item"><div><span class="badge ${t.done?'done':''}">${esc(categories[t.category])}</span><strong>${esc(t.title)}</strong><br><small>${esc(t.date)} · ${t.done || claimed.has(claimName('task/'+t.id)) ? '記録済み' : '+' + reward(t.category,player.earned) + ' pt'}</small></div>${button(t.done?'完了を戻す':'完了','toggle',t.id)}</div>`).join('') : empty('まだ課題・やることがありません。')}</section>
+    <section class="panel"><div class="row"><h2>今日の予定</h2>${button('仮予定作成','proposal','','primary')}</div>${rows(events().filter(e=>e.date === jstDate()))}</section>
+    ${button('🎨 壁紙ショップ　›','wallpapers','','shop-banner')}`;
 }
 function calendar() {
   const [y,m] = month.split('-').map(Number);
@@ -109,22 +159,70 @@ function groupView() {
       const votes = g.members.map(id=>e.votes[id]).filter(Boolean);
       const options = [['yes','○ 空いている'],['maybe','△ 未定'],['no','× 難しい']];
       return `<article class="item"><span class="badge">${e.confirmed?'確定':'仮予定'}</span><strong>${esc(e.title)}</strong><br><small>${esc(e.date)} ${esc(e.time)}</small>
-        ${button('コメント','discussion',g.id+'/events/'+e.id)} ${manageable(g,e)?button('予定を削除','deleteEvent',g.id+'/'+e.id,'danger'):''}
+        ${e.confirmed?eventCredit(e,g.id):''} ${button('コメント','discussion',g.id+'/events/'+e.id)} ${manageable(g,e)?button('予定を削除','deleteEvent',g.id+'/'+e.id,'danger'):''}
         ${e.confirmed?'':`<p><small>参加可 ${votes.filter(v=>v==='yes').length} · 未定 ${votes.filter(v=>v==='maybe').length} · 難しい ${votes.filter(v=>v==='no').length} · 未回答 ${g.members.length-votes.length}</small></p>
         <div class="actions">${options.map(([value,label])=>button(label,'vote',[g.id,e.id,value].join('/'),e.votes[uid()]===value?'primary':'')).join('')}${manageable(g,e)?button('確定する','confirm',g.id+'/'+e.id):''}</div>`}</article>`;
     }).join('');
-    return `<section class="panel"><div class="row"><h2>${esc(g.title)}</h2><div class="actions">${button('グループ管理','manageGroup',g.id)}${button('＋ 仮予定','proposal',g.id)}</div></div><small>メンバー ${g.members.length}人 · ${g.owner===uid()?'あなたは管理者':'メンバー'}</small>${items || empty('日程の候補を追加してください。')}</section>`;
+    return `<section class="panel"><div class="row"><h2>${esc(g.title)}</h2><div class="actions">${button('空き日','availability',g.id)}${button('グループ管理','manageGroup',g.id)}${button('＋ 仮予定','proposal',g.id)}</div></div><small>メンバー ${g.members.length}人 · ${g.owner===uid()?'あなたは管理者':'メンバー'}</small>${items || empty('日程の候補を追加してください。')}</section>`;
   }).join('');
   return `<div class="row"><h1>グループ・仮予定</h1>${button('＋ グループ作成','group','','primary')}</div><section class="panel row"><strong>💖 つながっている友達 ${friendEntries().length}人</strong>${button('IDで追加','friends')}</section>${cards || empty('グループを作って、みんなが空いている日を探そう。')}`;
 }
+async function availability(key) {
+  const [id, month=currentAvailabilityMonth] = key.split('/');
+  currentAvailabilityMonth=month;
+  const group=groupById(id);
+  const path='groups/'+id+'/availability';
+  const records=await list(path,[['month','==',month]]);
+  const shared=records.filter(record=>group.members.includes(record.owner));
+  const myDays=shared.find(record=>record.owner===uid())?.busyDays;
+  const [year,number]=month.split('-').map(Number);
+  const cells=Array.from({length:new Date(year,number,0).getDate()},(_,index)=>{
+    const day=index+1;
+    const busy=shared.filter(record=>record.busyDays.includes(day)).length;
+    const free=shared.length-busy;
+    return '<div class="'+(busy?'busy':free===group.members.length?'free':'')+'"><strong>'+day+'</strong><small>'+
+      (busy?busy+'人予定あり':free===group.members.length?'全員空き':free?free+'人空き':'—')+'</small></div>';
+  }).join('');
+  const monthLink=offset=>{const date=new Date(year,number-1+offset,1);return id+'/'+dateKey(date.getFullYear(),date.getMonth()+1,1).slice(0,7);};
+  form('グループの空き日',`<div class="row">${button('‹','availability',monthLink(-1))}<strong>${esc(month)}</strong>${button('›','availability',monthLink(1))}</div>
+    <p class="muted">共有済み ${shared.length} / ${group.members.length}人。予定名は共有されません。</p>
+    <div class="availability-grid">${[...'日月火水木金土'].map(day=>'<small>'+day+'</small>').join('')}${'<span></span>'.repeat(new Date(year,number-1,1).getDay())}${cells}</div>
+    <div class="actions">${button(myDays?'この月の共有を更新':'この月の予定のある日を共有','publishAvailability',id+'/'+month,'primary')}
+    ${myDays?button('共有を取り消す','unpublishAvailability',id+'/'+month):''}</div>`);
+}
+let currentAvailabilityMonth=jstDate().slice(0,7);
+
+function wallpapers() {
+  const choices=Object.entries(themes).map(([id,[label,cost]])=>{
+    const owned=!cost || player.unlocked.includes(id);
+    return '<div class="item row"><span class="wallpaper-swatch" data-swatch="'+id+'"></span><strong>'+label+'</strong>'+
+      (player.theme===id?'<small>使用中</small>':button(owned?'使う':cost+'ptで交換','chooseTheme',id))+'</div>';
+  }).join('');
+  form('壁紙ショップ',`<p>使えるポイント <strong>${player.earned-player.spent}pt</strong></p>`+choices+
+    (player.mission?button('写真を壁紙にする','customWallpaper')+(background?button('保存した写真を使う','chooseTheme','custom'):''):
+      empty('仮予定を作ると、写真を壁紙にできます。')));
+}
+function photosForMonth() {
+  return activeGroups().flatMap(g=>forGroup(g.id).photos.filter(p=>p.date.startsWith(albumMonth)).map(p=>({...p,group:g.title,groupId:g.id})))
+    .sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+}
 function memories() {
-  const photos = activeGroups().flatMap(g=>forGroup(g.id).photos.map(p=>({...p,group:g.title,groupId:g.id}))).sort((a,b)=>b.date.localeCompare(a.date));
-  const tiles = photos.map(p=>`<article class="card"><img loading="lazy" alt="${esc(p.title)}" src="${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.image)?p.image:''}"><strong>${esc(p.title)}</strong><br><small>${esc(p.date)} · ${esc(p.group)}</small>${button('コメント','discussion',p.groupId+'/photos/'+p.id)}${manageable(groups.find(g=>g.id===p.groupId),p)?`<div class="actions">${button('投稿を削除','deletePhoto',p.groupId+'/'+p.id,'danger')}</div>`:''}</article>`);
-  if (!tiles.length) for (let i=0;i<4;i++) tiles.push(`<div class="photo-empty">${button('＋ 写真を追加','photo')}</div>`);
-  return `<div class="row"><h1>思い出</h1>${button('＋ 思い出追加','photo','','primary')}</div><p class="muted">写真を選んだグループ内で共有できます。</p><div class="photos">${tiles.join('')}</div>`;
+  const photos=photosForMonth();
+  if (albumShuffle) photos.sort((a,b)=>(albumShuffle[a.id]??1)-(albumShuffle[b.id]??1));
+  const pages=Math.max(1,Math.ceil(photos.length/4));
+  albumPage=Math.min(albumPage,pages-1);
+  const tiles=photos.slice(albumPage*4,albumPage*4+4).map(p=>`<article class="card album-tile">
+    <button data-action="photoDetail" data-id="${esc(p.groupId+'/'+p.id)}"><img loading="lazy" alt="${esc(p.title)}" src="${validImage(p.image)}"><strong>${esc(p.title)}</strong></button></article>`);
+  while (tiles.length<4) tiles.push(`<div class="photo-empty">${button('＋ 写真を追加','photo')}</div>`);
+  return `<div class="row"><h1>思い出</h1>${button('＋ 思い出追加','photo','','primary')}</div>
+    <section class="panel row">${button('‹','albumMonth','-1')}<strong>${esc(albumMonth.replace('-','年'))}月</strong>${button('›','albumMonth','1')}</section>
+    <div class="photos">${tiles.join('')}</div><div class="row">${photos.length>1?button('シャッフル','shuffleAlbum'):''}
+    ${albumPage?button('前の4枚','albumPage','-1'):''}${albumPage+1<pages?button('次の4枚','albumPage','1'):''}</div>`;
 }
 function render() {
   document.querySelector('#nav').hidden = !user;
+  document.body.dataset.theme=player.theme;
+  document.body.style.setProperty('--custom-wallpaper',player.theme==='custom'&&background?'url("'+background+'")':'none');
   account.innerHTML = demo ? '<small>デモ</small>' : user ? button('ログアウト','logout') : '';
   if (!user) {
     view.innerHTML = `<section class="hero"><div><h1>frender</h1><p>予定も、思い出も、友達と。</p>${button('Googleでログイン','login','','primary')}</div></section>`;
@@ -169,11 +267,18 @@ function titleOf(data) {
   return value;
 }
 function profileForm() {
+  const [month,day]=player.birthday.split('-').map(Number);
+  const numberSelect=(name,label,max,current)=>'<label>'+label+'<select name="'+name+'">'+option('','未設定')+
+    Array.from({length:max},(_,index)=>option(index+1,index+1,current)).join('')+'</select></label>';
   form('プロフィール',input('表示名','name','text',displayName(),'required maxlength="30"')+
+    '<div class="birthday-fields">'+numberSelect('birthMonth','誕生日の月',12,month)+numberSelect('birthDay','誕生日の日',31,day)+'</div>'+
+    '<label>アバター<select name="avatar">'+avatars.map(avatar=>option(avatar,avatar,player.avatar)).join('')+'</select></label>'+
     `<label>天気を表示する地域<select name="city">${option('','未設定')}${Object.entries(cities).map(([key,label])=>option(key,label,profile.city)).join('')}</select></label><div class="account-danger">${pushReady?button('この端末の通知設定','device'):''} ${button('アカウントを削除','deleteAccount','','danger')}</div>`,async data=>{
       const name=String(data.get('name')).trim();
       if (!name) throw new Error('表示名を入力してください。');
       const next={name,city:data.get('city')};
+      const birthday=birthdayValue(data.get('birthMonth'),data.get('birthDay'));
+      await updatePlayer(()=>({birthday,avatar:data.get('avatar')}));
       await put(own(),next);
       profile=next;
       loadWeather();
@@ -235,10 +340,11 @@ function scheduleForm(mode, group='') {
   form(mode==='proposal'?'仮予定を追加':'予定を追加', titleInput()+input('日付','date','date',day,'required')+
     input('開始時刻（任意・日本時間）','start','time')+
     input('メモ（任意）','note','text','','maxlength="70"')+
+    `<label>予定の種類<select name="category">${Object.entries(categories).map(([value,label])=>option(value,label,'todo')).join('')}</select></label>`+
     `<label>共有先<select name="group">${select}</select></label>`, async data=>{
       const target=data.get('group');
       const date=data.get('date'), start=String(data.get('start')).trim(), note=String(data.get('note')).trim();
-      const entry={owner:uid(),title:titleOf(data),date,time:[start,note].filter(Boolean).join(' '),startAt:start?startOf({date,time:start}):null};
+      const entry={owner:uid(),title:titleOf(data),date,category:data.get('category'),time:[start,note].filter(Boolean).join(' '),startAt:start?startOf({date,time:start}):null};
       const eventId=crypto.randomUUID();
       if (target.startsWith('friend:')) {
         const other=target.slice(7);
@@ -250,13 +356,13 @@ function scheduleForm(mode, group='') {
           [path,{...entry,confirmed:true,votes:{}}],...notificationEntries(entry,path)]);
       } else if (target) {
         const path='groups/'+target+'/events/'+eventId, confirmed=mode!=='proposal';
-        await writeTogether([[path,{...entry,confirmed,votes:{}}],...(confirmed?notificationEntries(entry,path):[])]);
+        await writeTogether([[path,{...entry,confirmed,votes:{}}],...(confirmed?notificationEntries(entry,path):[[playerPath(),{mission:true}]])]);
       } else {
         const path=own()+'/events/'+eventId;
         await writeTogether([[path,entry],...notificationEntries(entry,path)]);
       }
     });
-  if (group) dialog.querySelector('select').value=group;
+  if (group) dialog.querySelector('[name=group]').value=group;
 }
 function groupForm() {
   form('グループを作成',titleInput('グループ名')+empty('招待したい友達を選択（最大4人）')+
@@ -318,6 +424,7 @@ async function leaveGroup(id, member=uid()) {
   if (!group?.members.includes(member)) return;
   const updates={members:group.members.filter(key=>key!==member)};
   if (member===uid() && group.admins?.includes(member)) updates.admins=group.admins.filter(key=>key!==member);
+  await clearCollection(path+'/availability',[['owner','==',member]]);
   await patch(path,updates);
 }
 async function eraseGroup(id) {
@@ -329,7 +436,7 @@ async function eraseGroup(id) {
     const invitation='groupInvites/'+group.inviteToken;
     if (await get(invitation)) await remove(invitation);
   }
-  for (const collection of ['activity','followers','events','photos']) await clearCollection(path+'/'+collection);
+  for (const collection of ['activity','followers','events','photos','availability']) await clearCollection(path+'/'+collection);
   await remove(path);
 }
 function accountDeletion() {
@@ -377,6 +484,8 @@ function accountDeletion() {
     await clearCollection(userPath+'/events');
     await clearCollection(userPath+'/tasks');
     await clearCollection(userPath+'/groupNotifications');
+    await clearCollection(userPath+'/settings');
+    await clearCollection(userPath+'/pointClaims');
     await clearCollection('friends',[['members','array-contains',accountId]]);
     await clearCollection('pushQueue',[['owner','==',accountId]]);
     await remove('pushDevices/'+accountId);
@@ -469,6 +578,59 @@ async function openInvite() {
 }
 
 const actions = {
+  availability,wallpapers,
+  publishAvailability:key=>{
+    const [id,month]=key.split('/');
+    const busyDays=[...new Set(events().filter(entry=>entry.date.startsWith(month)).map(entry=>Number(entry.date.slice(8))))].sort((a,b)=>a-b);
+    const details=busyDays.length?busyDays.join('日、')+'日':'予定のある日はありません';
+    form('予定のある日を共有',empty('共有される日 · '+details),async ()=>{
+      await put('groups/'+id+'/availability/'+uid()+'__'+month,{owner:uid(),month,busyDays});
+    },'共有する');
+  },
+  unpublishAvailability:async key=>{
+    const [id,month]=key.split('/');
+    await remove('groups/'+id+'/availability/'+uid()+'__'+month);
+    await availability(key);
+  },
+  chooseTheme:async id=>{
+    await updatePlayer(current=>{
+      if (id==='custom' && current.mission && background) return {theme:id};
+      if (!Object.hasOwn(themes,id)) throw new Error('この壁紙は選べません。');
+      const [,cost]=themes[id];
+      if (!cost || current.unlocked.includes(id)) return {theme:id};
+      if (current.earned-current.spent<cost) throw new Error('ポイントが足りません。');
+      return {theme:id,spent:current.spent+cost,unlocked:[...current.unlocked,id]};
+    });
+    dialog.close();
+  },
+  customWallpaper:()=>{
+    if (!player.mission) return;
+    form('写真の壁紙','<label>写真<input type="file" name="file" accept="image/*" required></label>',async data=>{
+      await writeTogether([[own()+'/settings/background',{image:await compress(data.get('file'))}],[playerPath(),{theme:'custom'}]]);
+    });
+  },
+  albumMonth:offset=>{
+    const [year,month]=albumMonth.split('-').map(Number);
+    const next=new Date(year,month-1+Number(offset),1);
+    albumMonth=dateKey(next.getFullYear(),next.getMonth()+1,1).slice(0,7);
+    albumPage=0;
+    albumShuffle=null;
+    render();
+  },
+  albumPage:offset=>{albumPage+=Number(offset);render();},
+  shuffleAlbum:()=>{
+    albumShuffle=Object.fromEntries(photosForMonth().map(photo=>[photo.id,Math.random()]));
+    albumPage=0;
+    render();
+  },
+  photoDetail:key=>{
+    const [group,id]=key.split('/');
+    const photo=forGroup(group).photos.find(item=>item.id===id);
+    if (!photo) return;
+    form(esc(photo.title),`<img class="photo-detail" src="${validImage(photo.image)}" alt="${esc(photo.title)}"><p>${esc(photo.date)} · ${esc(groupById(group).title)}</p>`+
+      button('コメント','discussion',group+'/photos/'+id)+
+      (manageable(groupById(group),photo)?button('投稿を削除','deletePhoto',key,'danger'):''));
+  },
 
   discussion,
   react:async key=>{
@@ -602,7 +764,11 @@ const actions = {
   task:()=>form('課題・やることを追加',titleInput()+input('日付','date','date',today,'required')+
     `<label>種類<select name="category">${Object.entries(categories).map(([value,label])=>option(value,label)).join('')}</select></label>`, data=>
     add(own()+'/tasks',{title:titleOf(data),category:data.get('category'),date:data.get('date'),done:false})),
-  toggle:id=>patch(own()+'/tasks/'+id,{done:!tasks.find(t=>t.id===id).done}),
+  toggle:id=>credit('task/'+id,own()+'/tasks/'+id),
+  eventCredit:key=>{
+    const [,group,id]=key.split('/');
+    return credit(key,(group==='personal'?own():'groups/'+group)+'/events/'+id);
+  },
   vote:id=>{
     const [group,event,value]=id.split('/');
     return patch('groups/'+group+'/events/'+event,value,['votes',uid()]);
@@ -677,12 +843,16 @@ function syncGroups(list) {
 }
 session(async next=>{
   subscriptions.forEach(stop=>stop());
-  subscriptions=[];
+  subscriptions=[
+    watchDocument(playerPath(),saved=>{player={...defaults,...saved};render();checkBirthday();},fail),
+    watchDocument(own()+'/settings/background',saved=>{background=validImage(saved?.image);render();},fail),
+    watch(own()+'/pointClaims',[],list=>{claimed=new Set(list.map(item=>item.id));render();},fail),];
   syncGroups([]);
   user=next;
   profile={};
   pushReady=false;
   tasks=[];personal=[];requests=[];
+  player={...defaults};claimed=new Set();albumMonth=jstDate().slice(0,7);albumPage=0;albumShuffle=null;background='';
   ++weatherRequest;
   weather=null;
   dialog.close();
@@ -693,6 +863,9 @@ session(async next=>{
   }
   const current=user;
   subscriptions=[
+    watchDocument(playerPath(),saved=>{player={...defaults,...saved};render();checkBirthday();},fail),
+    watchDocument(own()+'/settings/background',saved=>{background=validImage(saved?.image);render();},fail),
+    watch(own()+'/pointClaims',[],list=>{claimed=new Set(list.map(item=>item.id));render();},fail),
     watch(own()+'/tasks',[],list=>{tasks=list;render();},fail),
     watch(own()+'/events',[],list=>{personal=list;migrateOwnedEvents(list,own()+'/events/');render();},fail),
     watch('friends',[['members','array-contains',uid()]],list=>{requests=list;render();},fail),

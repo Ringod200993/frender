@@ -171,3 +171,29 @@ export async function revokeGroupInvite(groupId) {
 }
 
 
+
+export function watchDocument(path,next,fail) {
+  if (!demo) return sdk.onSnapshot(sdk.doc(db,path),snapshot=>next(snapshot.data()),fail);
+  const read=()=>next(local()[path]);
+  read();
+  window.addEventListener('storage',read);
+  return ()=>window.removeEventListener('storage',read);
+}
+
+export async function transact(paths,change) {
+  if (!demo) {
+    const refs=paths.map(path=>sdk.doc(db,path));
+    return sdk.runTransaction(db,async transaction=>{
+      const records=await Promise.all(refs.map(ref=>transaction.get(ref)));
+      const {writes,result}=change(records.map(record=>record.data()));
+      for (const [index,data] of writes) transaction.set(refs[index],data,{merge:true});
+      return result;
+    });
+  }
+  const data=local();
+  const {writes,result}=change(paths.map(path=>data[path]));
+  for (const [index,updates] of writes) data[paths[index]]={...data[paths[index]],...updates};
+  localStorage.setItem(demoKey,JSON.stringify(data));
+  window.dispatchEvent(new Event('storage'));
+  return result;
+}

@@ -9,7 +9,6 @@ export const firebaseConfig = {
 };
 
 // 配点が決まったら数値を設定します。null は配点未定です。
-export const points = { homework: null, todo: null, test: null, play: null };
 export const vapidKey = "BL8Y2F2UIozsbEfrmrVqgGDGytY9dgUytM2XElI0dZdycwD-7KeRl3JQFS9m0wV39MbhWmb7ImflJfKQVSr6upQ";
 
 

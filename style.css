@@ -6,3 +6,56 @@ button.danger:hover{background:#ffe3e9;}
 .account-danger{margin:1rem 0;padding-top:.8rem;border-top:1px solid #eee5ee;}
 [data-thread]{margin:.75rem 0;max-height:40vh;overflow:auto;overflow-wrap:anywhere;}
 
+
+:root{--surface:#fffcff;--accent:#be377d}
+body{background:linear-gradient(140deg,#ffedf7,#eee9ff 56%,#fff1e1);min-height:100dvh}
+body[data-theme=white]{background:#f5f5f7}
+body[data-theme=beige],[data-swatch=beige]{background:#efe3d5}
+body[data-theme=sky],[data-swatch=sky]{background:linear-gradient(#b9e8ff,#eaffff)}
+body[data-theme=y2k],[data-swatch=y2k]{background:linear-gradient(125deg,#d8c5ff,#ffd1ef,#c6e9ff)}
+body[data-theme=mint],[data-swatch=mint]{background:linear-gradient(135deg,#bceddc,#e9fff5)}
+body[data-theme=custom]{background:var(--custom-wallpaper) center/cover fixed,#f5eafa}
+header,main,nav{width:min(100%,448px);max-width:none}
+header{height:54px;background:#fffcff;padding:0 17px}
+header button{padding:5px 10px;font-size:12px}
+main{min-height:calc(100dvh - 54px);padding:13px 15px 100px;background:#fff9;box-shadow:0 14px 45px #905b9a19}
+nav{gap:0;justify-content:space-around;padding:7px 8px max(8px,env(safe-area-inset-bottom))}
+nav a[aria-current]{color:#a63181}
+.add{width:46px;height:46px;border-radius:16px}
+h1{font-size:25px}h2{font-size:17px}
+.home-title{margin:0 1px 12px}
+.home-title h1,.panel .row h2{margin:0}
+.home-title button{font-size:12px;padding:7px 10px}
+.mission{display:grid;gap:2px;padding:10px 14px;margin-bottom:13px;border-radius:15px;color:#653049;background:linear-gradient(100deg,#ffc2de,#ffd9b4);box-shadow:0 4px 12px #cc709026}
+.mission strong{font-size:14px}.mission small{color:#653049}
+.profile-card{display:block;padding:17px 18px;margin-bottom:15px;border-radius:24px;background:linear-gradient(113deg,#d44e9a,#ad63de 56%,#6257cd)}
+.profile-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.profile-top h2,.profile-top .points{color:#fff;font-size:25px;line-height:1.12;font-weight:850;overflow-wrap:anywhere;letter-spacing:-.025em;margin:6px 0}
+.rank{background:#fce2c7;color:#703d29;border-radius:99px;font-size:11px;font-weight:800;padding:3px 9px}
+.rank-1{background:#e6edf6;color:#3f4b6c}.rank-2{background:#ffdfa2;color:#704d1f}.rank-3{background:#dcfff9;color:#22645f}.rank-4{background:#eadfff;color:#5a32a3}
+.profile-buttons{display:grid;justify-items:center;gap:5px;flex-shrink:0}
+.profile-buttons button{font-size:11px;padding:4px 8px}
+.profile-buttons .avatar{border:2px solid #fff9;width:46px;height:46px;font-size:22px;border-radius:50%;background:#fff5;padding:0}
+.progress-line{margin-top:10px}
+.progress-line progress{display:block;width:100%;height:8px;border:0;border-radius:99px;overflow:hidden;margin-top:5px;accent-color:#fff}
+.progress-line progress::-webkit-progress-bar{background:#fff5}
+.progress-line progress::-webkit-progress-value{background:#fff}
+.progress-line progress::-moz-progress-bar{background:#fff}
+.panel,.card{padding:13px;border-radius:18px;background:var(--surface)}
+.panel>.muted{background:#fff9fd;border:1px dashed #dfbad9;border-radius:12px;padding:11px;margin:10px 0 0;text-align:center}
+.shop-banner{width:100%;text-align:left;padding:14px;background:linear-gradient(105deg,#ffe598,#ffc5e4,#ddd4ff);color:#5e355a;border-radius:17px;margin-bottom:9px}
+.birthday-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wallpaper-swatch{width:32px;height:25px;border-radius:7px;border:1px solid #e5d5e7}
+[data-swatch=aurora]{background:linear-gradient(120deg,#ffd3ed,#d7c6ff)}[data-swatch=white]{background:#fff}
+.album-tile{padding:0;overflow:hidden;margin:0}
+.album-tile button{width:100%;padding:0;background:white;border-radius:0;text-align:left}
+.album-tile strong{display:block;padding:3px 10px 9px;overflow-wrap:anywhere}
+.album-tile img{border-radius:0;display:block}
+.photo-detail{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:12px;margin-bottom:7px}
+.availability-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin:12px 0}
+.availability-grid div{display:grid;background:#f8f4fc;border-radius:6px;padding:3px 0}
+.availability-grid div small{font-size:9px}
+.availability-grid .busy{background:#ffe2ea}.availability-grid .free{background:#ddf5e5}
+.reward-done{color:#2a674b}
+@media(min-width:500px){header{margin-top:20px;border-radius:22px 22px 0 0}main{min-height:calc(100dvh - 74px)}}
+@media(max-width:499px){header,nav{border-radius:0}}
