@@ -843,10 +843,7 @@ function syncGroups(list) {
 }
 session(async next=>{
   subscriptions.forEach(stop=>stop());
-  subscriptions=[
-    watchDocument(playerPath(),saved=>{player={...defaults,...saved};render();checkBirthday();},fail),
-    watchDocument(own()+'/settings/background',saved=>{background=validImage(saved?.image);render();},fail),
-    watch(own()+'/pointClaims',[],list=>{claimed=new Set(list.map(item=>item.id));render();},fail),];
+  subscriptions=[];
   syncGroups([]);
   user=next;
   profile={};
