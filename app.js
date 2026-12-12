@@ -1,4 +1,4 @@
-import {demo,session,login,logout,watch,get,put,patch,writeTogether,pushToken,remove,list,clearCollection,verifyAccount,deleteAccount,joinByInvite,revokeGroupInvite,watchDocument,transact} from './data.js?v=4';
+import {demo,session,login,logout,watch,get,put,patch,writeTogether,pushToken,remove,list,clearCollection,verifyAccount,deleteAccount,joinByInvite,revokeGroupInvite,watchDocument,transact} from './data.js?v=5';
 import {vapidKey,apiOrigin} from './config.js';
 import {defaults,ranks,categories,rank,reward,jstDate,themes,avatars,birthdayValue} from './player.js';
 
@@ -198,7 +198,7 @@ function groupView() {
         ${e.confirmed?'':`<p><small>参加可 ${votes.filter(v=>v==='yes').length} · 未定 ${votes.filter(v=>v==='maybe').length} · 難しい ${votes.filter(v=>v==='no').length} · 未回答 ${g.members.length-votes.length}</small></p>
         <div class="actions">${options.map(([value,label])=>button(label,'vote',[g.id,e.id,value].join('/'),e.votes[uid()]===value?'primary':'')).join('')}${manageable(g,e)?button('確定する','confirm',g.id+'/'+e.id):''}</div>`}</article>`;
     }).join('');
-    return `<section class="panel"><div class="row"><h2>${esc(g.title)}</h2><div class="actions">${button('空き日','availability',g.id)}${button('グループ管理','manageGroup',g.id)}${button('＋ 仮予定','proposal',g.id)}</div></div><small>メンバー ${g.members.length}人 · ${g.owner===uid()?'あなたは管理者':'メンバー'}</small>${items || empty('日程の候補を追加してください。')}</section>`;
+    return `<section class="panel"><div class="row"><h2>${esc(g.title)}</h2><div class="actions">${button('空き日','availability',g.id)}${button('グループ管理','manageGroup',g.id)}${button('＋ 予定','groupEvent',g.id,'primary')}${button('＋ 仮予定','proposal',g.id)}</div></div><small>メンバー ${g.members.length}人 · ${g.owner===uid()?'あなたは管理者':'メンバー'}</small>${items || empty('日程の候補を追加してください。')}</section>`;
   }).join('');
   return `<div class="row"><h1>グループ・仮予定</h1>${button('＋ グループ作成','group','','primary')}</div><section class="panel row"><strong>💖 つながっている友達 ${friendEntries().length}人</strong>${button('IDで追加','friends')}</section>${cards || empty('グループを作って、みんなが空いている日を探そう。')}`;
 }
@@ -392,6 +392,7 @@ function scheduleForm(mode, group='') {
       } else if (target) {
         const path='groups/'+target+'/events/'+eventId, confirmed=mode!=='proposal';
         await writeTogether([[path,{...entry,confirmed,votes:{}}],...(confirmed?notificationEntries(entry,path):[[playerPath(),{mission:true}]])]);
+        if (!confirmed) location.hash='groups';
       } else {
         const path=own()+'/events/'+eventId;
         await writeTogether([[path,entry],...notificationEntries(entry,path)]);
@@ -788,6 +789,7 @@ const actions = {
   accept:async id=>{await patch('friends/'+id,{accepted:true,toName:displayName()});dialog.close();info('友達を追加しました');},
   add:()=>scheduleForm('event'),
   proposal:id=>scheduleForm('proposal',id),
+  groupEvent:id=>scheduleForm('event',id),
   day:id=>{ day=id; render(); },
   month:id=>{
     const [y,m]=month.split('-').map(Number);
@@ -902,7 +904,7 @@ session(async next=>{
     watch(own()+'/tasks',[],list=>{tasks=list;render();},fail),
     watch(own()+'/events',[],list=>{personal=list;migrateOwnedEvents(list,own()+'/events/');render();},fail),
     watch('friends',[['members','array-contains',uid()]],list=>{requests=list;render();},fail),
-    watch('groups',[['members','array-contains',uid()]],syncGroups,fail)
+    watch('groups',[['members','array-contains',uid()]],syncGroups,fail,true)
   ];
   pushReady=false;
   if (!demo && vapidKey) {

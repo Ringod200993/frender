@@ -39,10 +39,14 @@ export async function login() {
   return {uid,profile:initialProfile};
 }
 export function logout() { return sdk.signOut(auth); }
-export function watch(path, filters, next, fail) {
+export function watch(path, filters, next, fail, waitForCommit=false) {
   if (!demo) {
     const query = sdk.query(sdk.collection(db, path), ...filters.map(args => sdk.where(...args)));
-    return sdk.onSnapshot(query, snapshot => next(snapshot.docs.map(doc => ({...doc.data(), id:doc.id}))), fail);
+    return sdk.onSnapshot(query, {includeMetadataChanges:waitForCommit}, snapshot => {
+      // A new group's child listeners require the parent to exist on the server.
+      if (waitForCommit && snapshot.metadata.hasPendingWrites) return;
+      next(snapshot.docs.map(doc => ({...doc.data(), id:doc.id})));
+    }, fail);
   }
   const read = () => next(Object.entries(local()).filter(([key, value]) =>
     key.slice(0,key.lastIndexOf('/')) === path && filters.every(([field, op, expected]) =>
