@@ -1,10 +1,10 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'flender-shell:' + scope.pathname + ':';
-const CACHE = cachePrefix + 'v8';
-const shell = new Set(['./', 'index.html', 'style.css?v=4', 'app.js?v=7', 'data.js?v=4', 'config.js', 'player.js',
+const CACHE = cachePrefix + 'v9';
+const shell = new Set(['./', 'index.html', 'style.css?v=4', 'app.js?v=8', 'data.js?v=4', 'config.js', 'player.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].map(path=>new URL(path,scope).href));
 const calendar = new URL('./#calendar',scope).href;
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll([...shell]))));
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll([...shell])).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for (const key of await caches.keys()) {
     if ((key.startsWith(cachePrefix) && key!==CACHE)
@@ -27,9 +27,16 @@ self.addEventListener('push',event=>{
   try { payload=event.data?.json(); } catch { return; }
   const id=payload?.data?.reminder;
   if (!/^[\w-]{1,128}$/.test(id || '')) return;
+  const isTest = !payload.data.kind || payload.data.kind === 'test';
   event.waitUntil(self.registration.showNotification('frender',{
     body:payload.data.kind==='activity'?'共有予定にコメント・リアクションが付きました。':payload.data.kind==='soon'?'予定まであと30分です。':payload.data.kind==='start'?'予定の開始時刻になりました。':'frenderのテスト通知です。',
     tag:'reminder-'+id, icon:new URL('icon-192.png',scope).href
+  }).then(async ()=>{
+    if (!isTest) return;
+    const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for (const tab of tabs) {
+      if (tab.url.startsWith(scope.href)) tab.postMessage({type:'frender-test-received'});
+    }
   }));
 });
 self.addEventListener('notificationclick',event=>{

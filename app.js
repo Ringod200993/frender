@@ -77,6 +77,12 @@ const info = (message) => {
   clearTimeout(timer);
   timer = setTimeout(()=>{ notice.textContent=''; },4300);
 };
+navigator.serviceWorker?.addEventListener('message',event=>{
+  if (event.data?.type==='frender-test-received' && event.source?.scriptURL===new URL('./sw.js',import.meta.url).href) {
+    clearTimeout(timer);
+    notice.textContent='テスト通知をこの端末で受信しました。';
+  }
+});
 const fail = error => info(error.code === 'permission-denied' ? 'この操作の権限がありません。' : error.message || '通信に失敗しました。');
 const add = (path,value) => put(path + '/' + crypto.randomUUID(),value);
 const forGroup = id => groupData.get(id) || {events:[],photos:[]};
