@@ -127,15 +127,25 @@ function showInstallHint() {
 const pushIntroKey='frender-standalone-push-intro-v1';
 let promptedUser;
 function showStandalonePushIntro() {
-  if (!installedMode() || !pushReady || !user || promptedUser===uid()) return;
-  if (!('Notification' in window) || Notification.permission==='denied') return;
-  const key=pushIntroKey+':'+uid();
+  if (!installedMode() || !('Notification' in window)) return;
+  const identity=user?.uid || 'guest';
+  if (promptedUser===identity) return;
+  const key=pushIntroKey+':'+identity;
   if (localStorage.getItem(key)==='done') return;
   if (dialog.open) {
     dialog.addEventListener('close',showStandalonePushIntro,{once:true});
     return;
   }
-  promptedUser=uid();
+  promptedUser=identity;
+  if (!user) {
+    form('frenderの通知をオンにする',empty('Googleでログインすると、この端末に予定の通知を設定できます。')+
+      '<div class="actions">'+button('Googleでログイン','login','','primary')+button('今はしない','close')+'</div>');
+    return;
+  }
+  if (Notification.permission==='denied') {
+    form('frenderの通知をオンにする',empty('端末の設定でfrenderの通知を許可してから、もう一度アプリを開いてください。'));
+    return;
+  }
   form('frenderの通知をオンにする',empty('予定の30分前と開始時刻、共有予定のコメントやリアクションを通知します。')+
     '<div class="actions">'+button('今はしない','close')+'</div>',async ()=>{
     await registerDevice();
@@ -874,6 +884,7 @@ session(async next=>{
   dialog.close();
   render();
   if (!user) {
+    showStandalonePushIntro();
     showInstallHint();
     return;
   }
