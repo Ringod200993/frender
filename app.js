@@ -124,6 +124,25 @@ function showInstallHint() {
   }
 }
 
+const pushIntroKey='frender-standalone-push-intro-v1';
+let promptedUser;
+function showStandalonePushIntro() {
+  if (!installedMode() || !pushReady || !user || promptedUser===uid()) return;
+  if (!('Notification' in window) || Notification.permission==='denied') return;
+  const key=pushIntroKey+':'+uid();
+  if (localStorage.getItem(key)==='done') return;
+  if (dialog.open) {
+    dialog.addEventListener('close',showStandalonePushIntro,{once:true});
+    return;
+  }
+  promptedUser=uid();
+  form('frenderの通知をオンにする',empty('予定の30分前と開始時刻、共有予定のコメントやリアクションを通知します。')+
+    '<div class="actions">'+button('今はしない','close')+'</div>',async ()=>{
+    await registerDevice();
+    localStorage.setItem(key,'done');
+  },'通知を許可する');
+}
+
 function home() {
   const level=rank(player.earned);
   const balance=player.earned-player.spent;
@@ -873,8 +892,8 @@ session(async next=>{
     fetch(apiOrigin+'/api/push-status').then(response=>response.json()).then(status=>{
       if (user!==current || status.enabled!==true) return;
       pushReady=true;
-
       render();
+      showStandalonePushIntro();
     }).catch(()=>{});
   }
   try {
@@ -885,5 +904,8 @@ session(async next=>{
     render();
     await openInvite();
   } catch(error) {fail(error);}
-  if (user===current) showInstallHint();
+  if (user===current) {
+    showInstallHint();
+    showStandalonePushIntro();
+  }
 });

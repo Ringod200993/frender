@@ -1,7 +1,7 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'flender-shell:' + scope.pathname + ':';
-const CACHE = cachePrefix + 'v6';
-const shell = new Set(['./', 'index.html', 'style.css?v=4', 'app.js?v=5', 'data.js?v=4', 'config.js', 'player.js',
+const CACHE = cachePrefix + 'v7';
+const shell = new Set(['./', 'index.html', 'style.css?v=4', 'app.js?v=6', 'data.js?v=4', 'config.js', 'player.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].map(path=>new URL(path,scope).href));
 const calendar = new URL('./#calendar',scope).href;
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll([...shell]))));
