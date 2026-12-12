@@ -1,4 +1,4 @@
-import {demo,session,login,logout,watch,get,put,patch,writeTogether,pushToken,remove,list,clearCollection,verifyAccount,deleteAccount,joinByInvite,revokeGroupInvite,watchDocument,transact} from './data.js';
+import {demo,session,login,logout,watch,get,put,patch,writeTogether,pushToken,remove,list,clearCollection,verifyAccount,deleteAccount,joinByInvite,revokeGroupInvite,watchDocument,transact} from './data.js?v=4';
 import {vapidKey,apiOrigin} from './config.js';
 import {defaults,ranks,categories,rank,reward,jstDate,themes,avatars,birthdayValue} from './player.js';
 
