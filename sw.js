@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'flender-shell:' + scope.pathname + ':';
-const CACHE = cachePrefix + 'v1';
+const CACHE = cachePrefix + 'v2';
 const shell = new Set(['./', 'index.html', 'style.css', 'app.js', 'data.js', 'config.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].map(path=>new URL(path,scope).href));
 const calendar = new URL('./#calendar',scope).href;
@@ -41,6 +41,7 @@ self.addEventListener('notificationclick',event=>{
     else await self.clients.openWindow(calendar);
   })());
 });
+
 
 
 

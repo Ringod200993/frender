@@ -580,7 +580,13 @@ const actions = {
     }
     form('ホーム画面に追加',empty('iPhoneのSafariは共有メニューから「ホーム画面に追加」。その他の対応ブラウザではメニューの「アプリをインストール」から追加できます。'));
   },
-  login,logout,profile:profileForm,friends:friendsForm,group:groupForm,close:()=>dialog.close(),
+  login:async ()=>{
+    const initialized=await login();
+    if (!initialized || user?.uid!==initialized.uid || profile.name) return;
+    profile=initialized.profile;
+    render();
+  },
+  logout,profile:profileForm,friends:friendsForm,group:groupForm,close:()=>dialog.close(),
   copy:async()=>{await navigator.clipboard.writeText(uid()); info('マイIDをコピーしました');},
   accept:async id=>{await patch('friends/'+id,{accepted:true,toName:displayName()});dialog.close();info('友達を追加しました');},
   add:()=>scheduleForm('event'),
@@ -704,13 +710,15 @@ session(async next=>{
   try {
     const saved=await get(own());
     if (user!==current) return;
-    profile=saved||{};
+    if (saved) profile=saved;
     loadWeather();
     render();
     await openInvite();
   } catch(error) {fail(error);}
   if (user===current) showInstallHint();
 });
+
+
 
 
 

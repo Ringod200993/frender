@@ -22,7 +22,22 @@ export function session(onChange) {
   }
   sdk.onAuthStateChanged(auth, onChange);
 }
-export function login() { return sdk.signInWithPopup(auth, new sdk.GoogleAuthProvider()); }
+export async function login() {
+  const credential=await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());
+  if (!sdk.getAdditionalUserInfo(credential)?.isNewUser) return null;
+  const {uid,displayName}=credential.user;
+  const name=displayName?.trim().slice(0,30).replace(/[\uD800-\uDBFF]$/,'').trimEnd();
+  if (!name) return null;
+  const ref=sdk.doc(db,'users',uid);
+  const initialProfile=await sdk.runTransaction(db,async transaction=>{
+    const existing=await transaction.get(ref);
+    if (existing.exists()) return existing.data();
+    const defaults={name,city:''};
+    transaction.set(ref,defaults);
+    return defaults;
+  });
+  return {uid,profile:initialProfile};
+}
 export function logout() { return sdk.signOut(auth); }
 export function watch(path, filters, next, fail) {
   if (!demo) {
@@ -154,4 +169,5 @@ export async function revokeGroupInvite(groupId) {
   batch.update(sdk.doc(db,path),{inviteToken:sdk.deleteField(),joinProof:sdk.deleteField()});
   await batch.commit();
 }
+
 
